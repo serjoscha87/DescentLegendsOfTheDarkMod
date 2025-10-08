@@ -1,0 +1,122 @@
+﻿<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <title>Einfacher WebSocket-Client</title>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; margin: 20px; }
+        #log { width: 100%; height: 300px; border: 1px solid #ccc; padding: 8px; overflow:auto; white-space:pre-wrap; background:#f9f9f9; }
+        input, button { padding: 8px; font-size: 14px; }
+        #status { margin-left: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+<h2>Minimaler WebSocket-Client</h2>
+
+<label>WebSocket-URL:
+    <input id="url" type="text" value="ws://127.0.0.1:8080" size="30">
+</label>
+<button id="connectBtn">Verbinden</button>
+<button id="disconnectBtn" disabled>Trennen</button>
+<span id="status">🔴 Nicht verbunden</span>
+
+<div style="margin-top:12px;">
+    <div id="log"></div>
+</div>
+
+<div style="margin-top:8px;">
+    <input id="msg" type="text" size="60" placeholder="Nachricht eingeben...">
+    <button id="sendBtn" disabled>Senden</button>
+</div>
+
+<script>
+    (() => {
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const sendBtn = document.getElementById('sendBtn');
+        const urlInput = document.getElementById('url');
+        const logEl = document.getElementById('log');
+        const statusEl = document.getElementById('status');
+        const msgInput = document.getElementById('msg');
+
+        let socket = null;
+
+        function log(...parts) {
+            const line = parts.join(' ');
+            logEl.innerHTML += line + '<br>';
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(line);
+        }
+
+        function setStatus(connected) {
+            statusEl.textContent = connected ? '🟢 Verbunden' : '🔴 Nicht verbunden';
+        }
+
+        connectBtn.addEventListener('click', () => {
+            const url = urlInput.value.trim();
+            if (!url) return alert('Bitte WebSocket-URL angeben (z. B. ws://127.0.0.1:8080).');
+
+            try {
+                socket = new WebSocket(url);
+            } catch (e) {
+                alert('Fehler beim Erstellen des WebSocket: ' + e);
+                return;
+            }
+
+            log('Versuche Verbindung zu', url, '...');
+
+            socket.addEventListener('open', () => {
+                log('Verbindung hergestellt.');
+                setStatus(true);
+                connectBtn.disabled = true;
+                disconnectBtn.disabled = false;
+                sendBtn.disabled = false;
+            });
+
+            socket.addEventListener('message', (ev) => {
+                log('← empfangen:', ev.data);
+            });
+
+            socket.addEventListener('close', (ev) => {
+                log('Verbindung geschlossen.', ev.code ? 'Code:' + ev.code : '', ev.reason ? ev.reason : '');
+                setStatus(false);
+                connectBtn.disabled = false;
+                disconnectBtn.disabled = true;
+                sendBtn.disabled = true;
+                socket = null;
+            });
+
+            socket.addEventListener('error', (ev) => {
+                log('Fehler (siehe Konsole).');
+                console.error('WebSocket error', ev);
+            });
+        });
+
+        disconnectBtn.addEventListener('click', () => {
+            if (socket) {
+                socket.close(1000, 'Client requested close');
+            }
+        });
+
+        sendBtn.addEventListener('click', () => {
+            const text = msgInput.value;
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                alert('Nicht verbunden.');
+                return;
+            }
+            socket.send(text);
+            log('→ gesendet:', text);
+            msgInput.value = '';
+        });
+
+        // Enter zum Senden
+        msgInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendBtn.click();
+        });
+
+        // optional: automatische reconnect-idee (sehr simpel)
+        // wenn du das willst, sag Bescheid — ich füge es ein
+    })();
+</script>
+</body>
+</html>
